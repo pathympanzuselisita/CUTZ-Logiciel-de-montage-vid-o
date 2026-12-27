@@ -11,12 +11,24 @@ jobs:
       - run: npm ci
       - run: npm run typecheck && npm test
       - run: npm run dist:win
-      # The suites below drive the packaged Windows application, not the working copy.
+      - name: Install with the real installer
+        shell: pwsh
+        run: |
+          $f = Get-Item release/Cutz-*-win-x64.exe
+          Get-FileHash $f | Format-List
+          $p = Start-Process $f -ArgumentList '/S' -PassThru
+          if (-not $p.WaitForExit(300000)) { $p.Kill(); throw 'installer still running after 5 minutes' }
+          "exit code $($p.ExitCode)"
+          $exe = "$env:LOCALAPPDATA\Programs\Cutz\Cutz.exe"
+          if ($p.ExitCode -ne 0 -or -not (Test-Path $exe)) { throw 'installation failed' }
+          if (-not (Test-Path "$([Environment]::GetFolderPath('Desktop'))\Cutz.lnk")) { throw 'no desktop shortcut' }
+          "CUTZ_EXE=$exe" >> $env:GITHUB_ENV
+      # The suites below drive the installed Windows application, not the working copy.
       - run: npm install --no-save playwright
       - name: End-to-end tests
         shell: bash
         run: |
-          export PATH="$PWD/vendor/win32:$PATH" CUTZ_EXE="$PWD/release/win-unpacked/Cutz.exe"
+          export PATH="$PWD/vendor/win32:$PATH"
           node tests/e2e/run.mjs project timeline formats panels tools process export
       - uses: actions/upload-artifact@v4
         if: always()
