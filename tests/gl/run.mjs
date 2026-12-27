@@ -1,0 +1,14 @@
+import { createRequire } from 'node:module'; import fs from 'node:fs'; import path from 'node:path'; import { pathToFileURL } from 'node:url';
+const { chromium } = createRequire(import.meta.url)('playwright'); const out = process.env.SHOTS || 'test-output'; fs.mkdirSync(out, { recursive: true });
+fs.writeFileSync('dist/test-gl.html', '<body><script src="test-gl.js"></script>');
+const b = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] }); const p = await b.newPage(); p.on('console', m => m.type() === 'error' && console.log(m.text().slice(0, 600))); p.on('pageerror', e => console.log('PAGEERR', e.message));
+await p.goto(pathToFileURL(path.resolve('dist/test-gl.html')).href); const T = (f, a) => p.evaluate(([f, a]) => window.T[f](a), [f, a]); let bad = 0; const ok = (n, c, x) => { if (!c) bad++; console.log(c ? 'ok  ' : 'FAIL', n, c ? '' : JSON.stringify(x)); };
+const near = (a, b, t = 6) => a.every((v, i) => Math.abs(v - b[i]) <= t);
+const e = await T('errors'); ok('all shaders compile', !e.length, e.map(x => [x[0], x[1].slice(0, 200)]));
+const g = await T('geom'); const W = [255, 255, 255], K = [0, 0, 0];
+ok('shape centred', near(g.center, W) && near(g.outside, K), g); ok('move', near(g.moved, W) && near(g.movedOld, K), [g.moved, g.movedOld]); ok('rotate', near(g.rot[0], W) && near(g.rot[1], K), g.rot); ok('opacity', near(g.half, [128, 128, 128]), g.half); ok('opacity keyframes', near(g.kf, [128, 128, 128]), g.kf);
+ok('flip', near(g.flip[0], [17, 17, 17], 10) && near(g.flip[1], g.flip[0], 10) && near(g.flip[2], g.flip[0], 10), g.flip); ok('mask', near(g.mask[0], g.plain) && near(g.mask[1], K), g.mask); ok('path mask', near(g.path[0], g.plain) && near(g.path[1], K), g.path); ok('chroma key', near(g.key[0], K, 12) && !near(g.key[1], K, 12), g.key);
+ok('grade identity', near(g.identity, g.plain, 2), [g.identity, g.plain]); ok('desaturate', Math.max(...g.gray) - Math.min(...g.gray) < 4, g.gray); ok('hsl', Math.max(...g.hsl) - Math.min(...g.hsl) < 60, g.hsl); ok('curves', near(g.curve, g.plain.map(v => 255 - v), 4), [g.curve, g.plain]); ok('multiply', near(g.multiply, g.plain.map(v => v / 2), 4), g.multiply);
+const d = await T('fxDiff'); ok('every effect changes the image', !d.length, d); const t = await T('trEnds'); ok('transitions start on A and end on B', !t.length, t);
+if (process.argv.includes('--sheets')) for (const [n, a] of [['effects'], ['trans', 0.35], ['trans', 0.65], ['text'], ['shapes']]) fs.writeFileSync(`${out}/${n}${a ?? ''}.png`, Buffer.from((await T(n, a)).split(',')[1], 'base64'));
+await b.close(); process.exit(bad ? 1 : 0);

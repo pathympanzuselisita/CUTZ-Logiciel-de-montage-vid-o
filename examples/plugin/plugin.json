@@ -1,0 +1,15 @@
+{
+  "id": "exemple",
+  "name": "Exemple Cutz",
+  "version": "1.0.0",
+  "author": "Cutz contributors",
+  "effects": [
+    { "id": "duotone", "fr": "Bichromie", "en": "Duotone", "file": "duotone.glsl", "params": [
+      { "k": "amount", "fr": "Intensité", "en": "Amount", "min": 0, "max": 1, "def": 1, "step": 0.01 },
+      { "k": "hue", "fr": "Teinte", "en": "Hue", "min": 0, "max": 1, "def": 0.75, "step": 0.01 }
+    ] }
+  ],
+  "transitions": [
+    { "id": "blinds", "fr": "Stores", "en": "Blinds", "file": "blinds.glsl" }
+  ]
+}

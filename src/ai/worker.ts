@@ -1,0 +1,7 @@
+/** AI utility process. One request at a time; cancelling kills the process, so nothing keeps running. */
+import * as O from './ops.ts'; import * as L from './lang.ts';
+const OPS: Record<string, (a: any, p: O.Prog) => Promise<any>> = { matte: O.matte, segment: O.segment, inpaint: O.inpaint, upscale: O.upscale, rife: O.rife, colorize: O.colorize, depth: O.depth, 'denoise-voice': O.denoiseVoice, dereverb: O.dereverb, separate: O.separate, transcribe: L.transcribe, translate: L.translate, tts: L.tts, llm: L.llm, image: L.image };
+const pp = (process as any).parentPort as { on: (e: string, f: (m: any) => void) => void; postMessage: (m: any) => void } | undefined;
+export async function runOp(op: string, a: any, p: O.Prog) { const f = OPS[op]; if (!f) throw new Error('op ' + op); return f(a, p); }
+pp?.on('message', async ({ data: { id, op, args } }) => { let t = 0; try { const r = await runOp(op, args, (p, o) => { const n = Date.now(); if (n - t > 100) { t = n; pp.postMessage({ id, t: 'p', p, o }); } }); pp.postMessage({ id, t: 'd', ok: true, r }); } catch (e: any) { pp.postMessage({ id, t: 'd', ok: false, e: e?.message ?? String(e) }); } });
+if (!pp && process.argv[2]) { const [, , op, js] = process.argv; const t0 = Date.now(); runOp(op, JSON.parse(js), p => process.env.V && process.stderr.write(`${(p * 100).toFixed(0)}% `)).then(r => { console.log(JSON.stringify(r ?? null).slice(0, 3000)); console.log(`[${op}] ${((Date.now() - t0) / 1000).toFixed(1)}s`); process.exit(0); }, e => { console.error('ERR', e); process.exit(1); }); }

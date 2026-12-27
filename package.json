@@ -1,0 +1,40 @@
+{
+  "name": "cutz",
+  "productName": "Cutz",
+  "version": "0.1.0",
+  "description": "Cutz — logiciel de montage vidéo libre, gratuit et hors ligne / free, offline, open-source video editor",
+  "license": "GPL-3.0-or-later",
+  "author": "Cutz contributors",
+  "main": "dist/main.js",
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "start": "npm run build && electron .",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:e2e": "npm run build && node tests/e2e/run.mjs",
+    "vendor": "node scripts/fetch-ffmpeg.mjs",
+    "dist:win": "npm run build && node scripts/fetch-ffmpeg.mjs win32 && electron-builder --win --x64 --publish never && node scripts/check-package.mjs release/win-unpacked win32",
+    "dist:linux": "npm run build && node scripts/fetch-ffmpeg.mjs linux && electron-builder --linux --x64 --publish never && node scripts/check-package.mjs release/linux-unpacked linux",
+    "dist:mac": "npm run build && node scripts/fetch-ffmpeg.mjs darwin && electron-builder --mac --publish never"
+  },
+  "dependencies": {
+    "@huggingface/transformers": "^4.3.2",
+    "@mediapipe/tasks-vision": "^1.5.0",
+    "espeak-ng": "^1.0.2",
+    "immer": "^11.2.26",
+    "onnxruntime-node": "^1.31.1"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "electron": "^45.8.2",
+    "electron-builder": "^26.18.0",
+    "esbuild": "^0.28.2",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "typescript": "^5.9.3",
+    "vitest": "^5.1.2",
+    "zustand": "^5.1.1"
+  }
+}

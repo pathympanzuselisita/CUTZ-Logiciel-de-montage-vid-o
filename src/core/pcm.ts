@@ -1,0 +1,6 @@
+import type { Pcm } from './audio/mixer.ts'; import type { St } from './audio/dsp.ts';
+/** Block-cached reader over an s16le stereo file; `raw` fetches a byte range (fs in export, HTTP range in preview). */
+export function pcmReader(frames: number, raw: (byte: number, len: number) => Promise<Uint8Array>): Pcm {
+  const B = 48000, c = new Map<number, Promise<Int16Array>>(); const block = (i: number) => { let p = c.get(i); if (!p) { p = raw(i * B * 4, Math.min(B, frames - i * B) * 4).then(u => new Int16Array(u.buffer.slice(u.byteOffset, u.byteOffset + (u.byteLength & ~3)))); p.catch(() => c.delete(i)); c.set(i, p); if (c.size > 12) c.delete(c.keys().next().value!); } else { c.delete(i); c.set(i, p); } return p; };
+  return { frames, async read(a, n) { const o: St = [new Float32Array(n), new Float32Array(n)]; for (let i = Math.floor(a / B); i * B < a + n; i++) { const b = await block(i), s = Math.max(a, i * B), e = Math.min(a + n, i * B + b.length / 2); for (let k = s; k < e; k++) { const j = (k - i * B) * 2; o[0][k - a] = b[j] / 32768; o[1][k - a] = b[j + 1] / 32768; } } if (Math.floor((a + n) / B) !== Math.floor(a / B) || (a % B) > B * 0.7) { const nx = Math.floor((a + n) / B) + 1; if (nx * B < frames) void block(nx).catch(() => {}); } return o; } };
+}

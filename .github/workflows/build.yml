@@ -1,0 +1,36 @@
+name: build
+on: { push: { branches: [main] }, pull_request: {}, workflow_dispatch: {} }
+permissions: { contents: read }
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: npm run typecheck && npm test
+      - run: npm run dist:win
+      # The suites below drive the packaged Windows application, not the working copy.
+      - run: npm install --no-save playwright
+      - name: End-to-end tests
+        shell: bash
+        run: |
+          export PATH="$PWD/vendor/win32:$PATH" CUTZ_EXE="$PWD/release/win-unpacked/Cutz.exe"
+          node tests/e2e/run.mjs project timeline formats panels tools process export
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: Cutz-windows, path: "release/*.exe" }
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with: { name: screenshots, path: test-output }
+  linux:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: npm run dist:linux
+      - uses: actions/upload-artifact@v4
+        with: { name: Cutz-linux, path: "release/*.AppImage" }

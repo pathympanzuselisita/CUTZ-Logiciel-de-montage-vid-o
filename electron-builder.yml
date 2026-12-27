@@ -1,0 +1,35 @@
+appId: app.cutz.editor
+productName: Cutz
+copyright: GPL-3.0-or-later, Cutz contributors
+artifactName: Cutz-${version}-${os}-${arch}.${ext}
+directories: { output: release, buildResources: assets/icon }
+files:
+  - dist/**
+  - '!dist/test-gl.*'
+  - package.json
+  - '!node_modules/**'
+  - node_modules/onnxruntime-node/{package.json,dist/**}
+  - node_modules/onnxruntime-node/bin/**
+  - node_modules/onnxruntime-common/{package.json,dist/**}
+asar: true
+asarUnpack: [node_modules/onnxruntime-node/**, node_modules/onnxruntime-common/**, dist/ai.mjs, dist/espeak-ng.wasm]
+electronLanguages: [fr, en-US]
+extraFiles:
+  - { from: dist/THIRD-PARTY.txt, to: THIRD-PARTY.txt }
+  - { from: assets/fonts/licenses, to: licenses-fonts }
+  - { from: examples, to: examples }
+  - { from: LICENSES.md, to: LICENSES.md }
+  - { from: LICENSE, to: LICENSE-Cutz.txt }
+fileAssociations:
+  - { ext: cutz, name: Cutz project, description: Projet Cutz, role: Editor, mimeType: application/x-cutz }
+  - { ext: cutzpack, name: Cutz archive, description: Archive Cutz, role: Editor, mimeType: application/x-cutzpack }
+npmRebuild: false
+afterPack: scripts/after-pack.cjs
+# ${platform} would be the machine doing the build, not the target: name the platform
+win: { extraResources: [{ from: vendor/win32, to: ffmpeg }], icon: assets/icon/icon.ico, target: [{ target: nsis, arch: [x64] }] }
+nsis: { oneClick: false, perMachine: false, allowToChangeInstallationDirectory: true, createDesktopShortcut: true, deleteAppDataOnUninstall: false, installerLanguages: [fr_FR, en_US], multiLanguageInstaller: true, license: LICENSE }
+# ${platform} would be the machine doing the build, not the target: name the platform
+linux: { extraResources: [{ from: vendor/linux, to: ffmpeg }], icon: assets/icon/icon.png, category: AudioVideo, target: [AppImage, deb], maintainer: Cutz contributors, mimeTypes: [application/x-cutz] }
+deb: { packageCategory: video }
+# ${platform} would be the machine doing the build, not the target: name the platform
+mac: { extraResources: [{ from: vendor/darwin, to: ffmpeg }], icon: assets/icon/logo.png, category: public.app-category.video, target: [dmg] }
