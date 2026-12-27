@@ -14,7 +14,7 @@ jobs:
       - name: Previous version, to test the change from one to the other
         shell: bash
         env: { GH_TOKEN: "${{ github.token }}" }
-        run: gh run download 52050274597 -n Cutz-windows -D previous || echo "::notice::the 0.1.0 installer is no longer available, clean installation only"
+        run: gh run download 52056247666 -n Cutz-windows -D previous || echo "::notice::the 0.1.1 installer is no longer available, clean installation only"
       - name: Install with the real installer
         shell: pwsh
         run: |

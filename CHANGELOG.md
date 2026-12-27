@@ -1,5 +1,9 @@
 # Journal des modifications
 
+## 0.1.2
+- Fermer un projet arrête la préparation de ses médias (vignettes, son, copies légères) : l'ordinateur est libéré tout de suite et Windows ne garde plus les fichiers verrouillés. Le travail reprend à la réouverture.
+- Tests : les fichiers témoins de couleur étaient faussés par FFmpeg 8. Les couleurs de Cutz étaient justes.
+
 ## 0.1.1
 - Mises à jour automatiques : Cutz cherche les nouvelles versions sur GitHub, les télécharge, puis les installe à la fermeture ou quand vous le demandez. Réglable dans Réglages › À propos.
 - Petits ordinateurs : l'aperçu adapte sa finesse pendant la lecture et les réglages, ne dessine jamais plus vite que la machine, et redevient net à l'arrêt. Avec 4 cœurs ou moins, ou moins de 9 Go de mémoire, les vidéos Full HD passent par une copie légère.

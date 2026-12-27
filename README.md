@@ -10,8 +10,8 @@ Logiciel de montage vidéo **libre, gratuit et hors ligne** pour ordinateur. Pas
 
 Les installateurs ne sont pas dans le dépôt : `npm run dist:win` ou `npm run dist:linux` les crée dans `release/`, et GitHub Actions les joint à chaque construction réussie (onglet *Actions*).
 
-- **Windows 10/11 (64 bits)** : lancer `Cutz-0.1.1-win-x64.exe`. Le programme n'est pas signé par un certificat payant : Windows SmartScreen peut afficher un avertissement (« Informations complémentaires » → « Exécuter quand même »).
-- **Linux** : `Cutz-0.1.1-linux-x86_64.AppImage`.
+- **Windows 10/11 (64 bits)** : lancer `Cutz-0.1.2-win-x64.exe`. Le programme n'est pas signé par un certificat payant : Windows SmartScreen peut afficher un avertissement (« Informations complémentaires » → « Exécuter quand même »).
+- **Linux** : `Cutz-0.1.2-linux-x86_64.AppImage`.
 - **macOS** : `npm run dist:mac` sur un Mac (jamais essayé).
 
 Conseillé : 8 Go de mémoire, processeur 4 cœurs, carte graphique avec WebGL 2.
