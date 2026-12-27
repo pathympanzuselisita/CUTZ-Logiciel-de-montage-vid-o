@@ -3,7 +3,7 @@ import { newClip, newProject } from '../src/core/defaults.ts';
 import { Mixer, type Pcm } from '../src/core/audio/mixer.ts';
 import { SR, type St, Limiter } from '../src/core/audio/dsp.ts';
 import { alignOffset, beats, lufs, silences } from '../src/core/audio/analysis.ts';
-import { makeMusic, SFX } from '../src/core/audio/synth.ts';
+import fs from 'node:fs'; import { SOUNDS } from '../src/core/sounds.ts';
 import { nest } from '../src/core/timeline.ts';
 
 const mk = (d: number, f: (t: number) => number): Pcm => { const a = Float32Array.from({ length: d * SR }, (_, i) => f(i / SR)); return { frames: a.length, read: async (s, n) => [a.slice(s, s + n), a.slice(s, s + n)] as St }; };
@@ -34,8 +34,7 @@ describe('mixer', () => {
 describe('analysis', () => {
   it('finds silences', async () => { const r = await silences(mk(6, t => (t > 2 && t < 4 ? 0 : sine(300)(t))), { from: 0, to: 6, db: -40, min: 0.5, pad: 0.1 }); expect(r).toHaveLength(1); expect(r[0][0]).toBeCloseTo(2.1, 1); expect(r[0][1]).toBeCloseTo(3.9, 1); });
   it('finds the tempo of a click track', async () => { const r = await beats(mk(20, t => { const u = t % 0.5; return u < 0.03 ? Math.sin(2 * Math.PI * 1200 * u) * 0.8 : 0; })); expect(r.bpm).toBeCloseTo(120, 0); expect(r.beats.length).toBeGreaterThan(35); });
-  it('finds the tempo of generated music', async () => { const m = makeMusic('sunny', 30); const r = await beats({ frames: m[0].length, read: async (a, n) => [m[0].slice(a, a + n), m[1].slice(a, a + n)] }); expect(Math.abs(r.bpm - 124)).toBeLessThan(3); });
   it('aligns two recordings', async () => { const n = Array.from({ length: 200 }, (_, i) => Math.abs(Math.sin(i * 12.9898) * 43758.5453) % 1); const f = (t: number) => (t < 0 ? 0 : n[Math.floor(t * 8) % 200] * sine(200)(t)); const r = await alignOffset(mk(15, f), mk(10, t => f(t + 3.2))); expect(r.offset).toBeCloseTo(3.2, 1); });
   it('measures loudness per BS.1770', async () => { const r = await lufs(mk(5, t => 0.1 * Math.sin(2 * Math.PI * 997 * t))); expect(r.lufs).toBeCloseTo(-20, 0); });
-  it('all sound effects render finite audio', () => { for (const s of SFX) { const b = s.f(); expect(b[0].every(Number.isFinite)).toBe(true); expect(rms(b[0]) + rms(b[1])).toBeGreaterThan(0.001); } });
+  it('every library sound has a file, an author and an origin', () => { const dir = 'assets/sounds/'; for (const s of SOUNDS) { expect(fs.statSync(dir + s.id + '.opus').size).toBeGreaterThan(500); expect(s.author && /^https:\/\/(freepd\.com|freesound\.org)\//.test(s.src) && s.dur > 0).toBe(true); } expect(new Set(SOUNDS.map(s => s.id)).size).toBe(SOUNDS.length); expect(fs.readdirSync(dir).length).toBe(SOUNDS.length + 1); for (const m of fs.readFileSync('src/ui/templates.ts', 'utf8').matchAll(/music: '([^']+)'/g)) expect(SOUNDS.some(s => s.id === m[1])).toBe(true); });
 });

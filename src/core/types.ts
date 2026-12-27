@@ -6,7 +6,7 @@ export type KfMap = Record<string, Keyframe[]>;
 export interface MediaItem {
   id: string; name: string; path: string; kind: 'video' | 'audio' | 'image';
   duration: number; width: number; height: number; fps: number; hasAudio: boolean; hasVideo: boolean; hasAlpha: boolean;
-  codec: string; size: number; colorSpace?: string; hdr?: boolean;
+  codec: string; size: number; colorSpace?: string; hdr?: boolean; /** lines in the file, before any rotation */ lines?: number;
   /** Set by the media pipeline (cache files; all can be regenerated). */
   thumb?: string; strip?: string; stripCount?: number; pcm?: string; peaks?: string; proxy?: string; proxyReady?: boolean;
   playable?: boolean; missing?: boolean; folder?: string;

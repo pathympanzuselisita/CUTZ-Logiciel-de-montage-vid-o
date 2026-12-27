@@ -4,7 +4,8 @@ interface Bridge { invoke(ch: string, ...a: unknown[]): Promise<any>; on(ev: str
 declare global { interface Window { cutz: Bridge } }
 export const call = <T = any>(ch: string, ...a: unknown[]): Promise<T> => window.cutz.invoke(ch, ...a);
 export const murl = (f: string) => { const [p, q] = f.split(/\?(?=\d+$)/); return 'app://cutz/media?p=' + encodeURIComponent(p) + (q ? '&v=' + q : ''); };
-export interface Settings { lang: 'fr' | 'en'; theme: 'dark' | 'light'; projectsDir: string; cacheDir: string; proxy: 'auto' | 'always' | 'never'; proxyHeight: number; previewScale: number; cacheMaxGB: number; hw: boolean; mode: 'beginner' | 'advanced'; shortcuts: Record<string, string>; uiScale: number; reducedMotion: boolean; highContrast: boolean; aiThreads: number; aiDevice: 'cpu' | 'gpu'; layout: Record<string, number>; tutorialDone: boolean; snap: boolean }
+export interface Settings { lang: 'fr' | 'en'; theme: 'dark' | 'light'; projectsDir: string; cacheDir: string; proxy: 'auto' | 'always' | 'never'; proxyHeight: number; previewScale: number; cacheMaxGB: number; hw: boolean; mode: 'beginner' | 'advanced'; shortcuts: Record<string, string>; uiScale: number; reducedMotion: boolean; highContrast: boolean; aiThreads: number; aiDevice: 'cpu' | 'gpu'; layout: Record<string, number>; tutorialDone: boolean; snap: boolean; autoUpdate: boolean; autoQuality: boolean }
+export interface Update { state: 'off' | 'idle' | 'checking' | 'none' | 'downloading' | 'ready' | 'error'; version?: string; percent?: number; error?: string }
 export interface Job { id: string; kind: string; label: string; status: 'queued' | 'running' | 'done' | 'error' | 'cancelled'; progress: number; eta?: number | null; detail?: string; error?: string; result?: any; at: number }
 export interface ProjRow { id: string; name: string; path: string; created: number; modified: number; duration: number; width: number; height: number; thumb: string; missing: boolean }
 let lang: 'fr' | 'en' = 'fr';

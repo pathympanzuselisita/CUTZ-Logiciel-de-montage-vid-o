@@ -33,3 +33,8 @@ export function autoGrade(s: Stats): NonNullable<Grade['match']> {
   return { gain, offset: [off + lift, off + lift, off + lift] };
 }
 export const isDefaultGrade = (g: Grade, animated: boolean) => !animated && !g.lut && !g.match && (['exposure', 'brightness', 'contrast', 'saturation', 'vibrance', 'temperature', 'tint', 'highlights', 'shadows', 'whites', 'blacks', 'sharpness', 'clarity', 'vignette', 'grain'] as const).every(k => !g[k]) && g.hsl.every(h => !h[0] && !h[1] && !h[2]) && Object.values(g.wheels).every(w => w.every(v => !v)) && Object.values(g.curves).every(c => c.length === 2 && c[0][0] === 0 && c[0][1] === 0 && c[1][0] === 1 && c[1][1] === 1);
+
+/** YCbCr matrix of a file: its own tag, otherwise BT.709 from 720 lines up and BT.601 below. The export and the preview both follow this. */
+export function yuvMatrix(m: { colorSpace?: string; lines?: number; height: number }): 'bt709' | 'bt601' | null { const s = m.colorSpace; if (!s || /unknown|unspecified/.test(s)) return (m.lines ?? m.height) >= 720 ? 'bt709' : 'bt601'; return s === 'bt709' ? 'bt709' : /^(smpte170m|bt470bg)$/.test(s) ? 'bt601' : null; }
+/** Chromium ignores a partial colour tag and guesses: 1 = it used BT.601 where BT.709 was right, -1 = the opposite, 0 = nothing to correct. */
+export function yuvFix(used: string | null | undefined, right: 'bt709' | 'bt601' | null): number { const u = used === 'bt709' ? 'bt709' : used === 'smpte170m' || used === 'bt470bg' ? 'bt601' : null; return !u || !right || u === right ? 0 : right === 'bt709' ? 1 : -1; }

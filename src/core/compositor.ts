@@ -10,7 +10,7 @@ import { EFFECTS, GLSL_LIB, TRANSITIONS, effectById, transById } from './effects
 import { curveLut, isDefaultGrade, type Lut3 } from './color.ts';
 import { TEXT_ANIMS, drawShape, drawText } from './draw.ts';
 
-export interface Frame { img?: TexImageSource; data?: Uint8Array; w: number; h: number; rev: unknown; straight?: boolean }
+export interface Frame { img?: TexImageSource; data?: Uint8Array; w: number; h: number; rev: unknown; straight?: boolean; /** see yuvFix */ fix?: number }
 export interface FrameSource { frame(key: string, mediaId: string, t: number, c: Clip): Frame | null; lut(path: string): Lut3 | null }
 export interface Need { key: string; mediaId: string; t: number; clip: Clip }
 export const BLENDS: Record<string, [string, string]> = { normal: ['Normal', 'Normal'], multiply: ['Produit', 'Multiply'], screen: ['Superposition', 'Screen'], overlay: ['Incrustation', 'Overlay'], add: ['Addition', 'Add'], darken: ['Obscurcir', 'Darken'], lighten: ['Éclaircir', 'Lighten'], dodge: ['Densité couleur −', 'Color dodge'], burn: ['Densité couleur +', 'Color burn'], soft: ['Lumière tamisée', 'Soft light'], hard: ['Lumière crue', 'Hard light'], diff: ['Différence', 'Difference'], excl: ['Exclusion', 'Exclusion'], sub: ['Soustraction', 'Subtract'], hue: ['Teinte', 'Hue'], sat: ['Saturation', 'Saturation'], color: ['Couleur', 'Color'], lum: ['Luminosité', 'Luminosity'] };
@@ -21,11 +21,12 @@ in vec2 p;out vec2 v;uniform float uFlip;void main(){v=p*.5+.5;gl_Position=vec4(
 const HEAD = `#version 300 es
 precision highp float;precision highp int;precision highp sampler3D;in vec2 v;out vec4 o;uniform vec2 uRes;uniform float uTime;uniform sampler2D uTex;
 `;
-const PREP = HEAD + `uniform vec4 uCrop;uniform vec2 uFlipHV;uniform float uStraight,uLens,uAspect;uniform vec4 uKey;uniform float uSim,uSmooth,uSpill,uMatteOn,uMatteInv,uDepthAmt;uniform vec2 uCam;uniform sampler2D uMatte,uDepth;
+const PREP = HEAD + `uniform vec4 uCrop;uniform vec2 uFlipHV;uniform float uStraight,uFix,uLens,uAspect;uniform vec4 uKey;uniform float uSim,uSmooth,uSpill,uMatteOn,uMatteInv,uDepthAmt;uniform vec2 uCam;uniform sampler2D uMatte,uDepth;
 vec2 cc(vec3 c){return vec2(-.168736*c.r-.331264*c.g+.5*c.b,.5*c.r-.418688*c.g-.081312*c.b);}
+vec3 yuvTo(vec3 c,vec3 a,vec3 b){float y=dot(c,a),u=(c.b-y)/(1.-a.b),w=(c.r-y)/(1.-a.r),r=y+(1.-b.r)*w,l=y+(1.-b.b)*u;return clamp(vec3(r,(y-b.r*r-b.b*l)/b.g,l),0.,1.);}
 void main(){vec2 u=v;if(uFlipHV.x>.5)u.x=1.-u.x;if(uFlipHV.y>.5)u.y=1.-u.y;if(uLens!=0.){vec2 d=(u-.5)*vec2(uAspect,1);float r=dot(d,d)/(uAspect*uAspect+1.)*4.;float k=uLens>0.?1./(1.+uLens*.35):1.;d*=(1.+uLens*.35*r)*k;u=d/vec2(uAspect,1)+.5;if(u.x<0.||u.y<0.||u.x>1.||u.y>1.){o=vec4(0);return;}}
 u=mix(uCrop.xy,uCrop.zw,u);if(uDepthAmt>0.){vec2 q=(u-.5)*(1.-uDepthAmt*.09)+.5;for(int i=0;i<6;i++){float d=texture(uDepth,q).r-.5;q=(u-.5)*(1.-uDepthAmt*.09)+.5+uCam*d*uDepthAmt*.07;}u=q;}
-vec4 c=texture(uTex,u);if(uStraight>.5)c.rgb*=c.a;
+vec4 c=texture(uTex,u);if(uFix!=0.){const vec3 S=vec3(.299,.587,.114),H=vec3(.2126,.7152,.0722);c.rgb=uFix>0.?yuvTo(c.rgb,S,H):yuvTo(c.rgb,H,S);}if(uStraight>.5)c.rgb*=c.a;
 if(uKey.a>.5&&c.a>0.){vec3 s=c.rgb/c.a;float d=distance(cc(s),cc(uKey.rgb));float a=smoothstep(uSim*.5,uSim*.5+uSmooth*.5+.002,d);float m=uKey.g>=max(uKey.r,uKey.b)?max(0.,s.g-max(s.r,s.b)):uKey.b>=uKey.r?max(0.,s.b-max(s.r,s.g)):max(0.,s.r-max(s.g,s.b));vec3 q=uKey.g>=max(uKey.r,uKey.b)?vec3(0,1,0):uKey.b>=uKey.r?vec3(0,0,1):vec3(1,0,0);s-=q*m*uSpill;c=vec4(s*c.a*a,c.a*a);}
 if(uMatteOn>.5){float m=texture(uMatte,u).r;c*=uMatteInv>.5?1.-m:m;}o=c;}`;
 const GRADE = HEAD + GLSL_LIB + `uniform sampler2D uCurve;uniform sampler3D uLut;uniform float uLutOn,uLutMix,uLutN;uniform vec3 uLutMin,uLutMax,uMG,uMO,uLift,uGamma,uGain,uHsl[8];uniform float exposure,brightness,contrast,saturation,vibrance,temperature,tint,highlights,shadows,whites,blacks,sharpness,clarity,vignette,grain,uHslOn;
@@ -168,7 +169,7 @@ export class Compositor {
     const out = this.get(acc.w, acc.h); if (c.masks.length) this.pass('COMP', () => COMP, out, { uTex: cur, uDst: acc }, { uMat: { m3: new Float32Array([1 / acc.w, 0, 0, 0, 1 / acc.h, 0, 0, 0, 1]) }, uN: { i: 1 }, uBlend: { i: 0 }, uOp: op, uBlur: 0, uWipe: 2, uLs: [acc.w, acc.h] }); else this.pass('COPY', () => COPY, out, { uTex: cur, uDst: acc }, { uMix: op }); this.free(cur); this.free(acc); return out;
   }
   private layer(c: Clip, lt: number, acc: Tex, pre: string, seqT: number): Tex {
-    const W = acc.w, H = acc.h, k = H / this.p.settings.height, key = pre + c.id; let tex: Tex, straight = false, natural = false, owned = false; const st = srcTime(c, lt);
+    const W = acc.w, H = acc.h, k = H / this.p.settings.height, key = pre + c.id; let tex: Tex, fix = 0, straight = false, natural = false, owned = false; const st = srcTime(c, lt);
     if (c.type === 'text' && c.text) {
       const s = c.text; const an: any = {}; if (c.animIn && c.animIn.preset in TEXT_ANIMS && lt < c.animIn.dur) an.in = { p: c.animIn.preset, u: clamp(lt / c.animIn.dur) }; if (c.animOut && c.animOut.preset in TEXT_ANIMS && lt > c.dur - c.animOut.dur) an.out = { p: c.animOut.preset, u: clamp((c.dur - lt) / c.animOut.dur) }; if (c.animLoop?.preset === 'wave') an.loop = { p: 'wave', t: lt / Math.max(0.1, c.animLoop.dur) };
       const hasAnim = [c.animIn, c.animOut, c.animLoop].some(a => a && a.preset in TEXT_ANIMS); if (hasAnim && !an.in && !an.out && !an.loop) an.in = { p: 'charfade', u: 1 }; // keep a constant canvas size during the clip
@@ -176,15 +177,15 @@ export class Compositor {
       tex = this.canvasTex(key, JSON.stringify([vs, kk, act, an]), cv => drawText(cv, vs, kk, lt, an)); natural = true; c = { ...c, sx: c.sx, _k: kk / k } as any;
     } else if ((c.type === 'shape' || c.type === 'solid') && c.shape) { const bg = c.shape.shape.startsWith('bg-'); const live = /waves|rays|mesh/.test(c.shape.shape); const kk = bg ? k : k * Math.min(4, Math.max(1, Math.ceil(val(c, 'scale', lt) * 2) / 2)); tex = this.canvasTex(key, JSON.stringify([c.shape, kk, W, H, live ? Math.round(lt * 60) : 0]), cv => drawShape(cv, c.shape!, kk, [W, H], lt)); natural = !bg; (c as any) = { ...c, _k: kk / k }; }
     else if (c.type === 'sequence' && c.seqId) { const T = this.T; tex = this.seq(this.p.sequences[c.seqId], Math.max(0, st), W, H, key + '/', c.angle); this.T = T; owned = true; }
-    else if (c.mediaId) { const f = this.src.frame(key, c.mediaId, st, c); if (!f || !f.w) return acc; const m = this.p.media.find(m => m.id === c.mediaId); const mip = c.type === 'image' && f.h > H * 1.8; tex = this.upload(key, f, mip); straight = !!f.straight; void m; }
+    else if (c.mediaId) { const f = this.src.frame(key, c.mediaId, st, c); if (!f || !f.w) return acc; const m = this.p.media.find(m => m.id === c.mediaId); const mip = c.type === 'image' && f.h > H * 1.8; tex = this.upload(key, f, mip); straight = !!f.straight; fix = f.fix ?? 0; void m; }
     else return acc;
     const cr = { l: val(c, 'crop.l', lt), t: val(c, 'crop.t', lt), r: val(c, 'crop.r', lt), b: val(c, 'crop.b', lt) }, fw = Math.max(0.01, 1 - cr.l - cr.r), fh = Math.max(0.01, 1 - cr.t - cr.b); const media = c.mediaId ? this.p.media.find(m => m.id === c.mediaId) : null; const nw = (media?.width || tex.w) * fw, nh = (media?.height || tex.h) * fh; const kk = (c as any)._k ?? 1;
     let bw: number, bh: number; if (natural) { bw = tex.w / kk * fw; bh = tex.h / kk * fh; } else if (c.fit === 'stretch') { bw = W; bh = H; } else { const q = c.fit === 'cover' ? Math.max(W / nw, H / nh) : Math.min(W / nw, H / nh); bw = nw * q; bh = nh * q; }
-    const sc = Math.max(0.0001, val(c, 'scale', lt)), q = natural ? kk : Math.min(4, Math.max(1, Math.ceil(sc * Math.max(val(c, 'sx', lt), val(c, 'sy', lt)) * 1.0))); const cap = Math.min(1, 4096 / Math.max(bw * q, bh * q)); const lw = Math.max(1, Math.round(bw * q * cap)), lh = Math.max(1, Math.round(bh * q * cap));
+    const sc = Math.max(0.0001, val(c, 'scale', lt)), q = natural ? kk : this.fast ? 1 : Math.min(4, Math.max(1, Math.ceil(sc * Math.max(val(c, 'sx', lt), val(c, 'sy', lt)) * 1.0))); const cap = Math.min(1, 4096 / Math.max(bw * q, bh * q)); const lw = Math.max(1, Math.round(bw * q * cap)), lh = Math.max(1, Math.round(bh * q * cap));
     // 1. crop, flip, lens, key, matte
     const mt = c.matte ? this.src.frame(key + ':m', c.matte.mediaId, st, c) : null, dp = c.depth?.on ? this.src.frame(key + ':d', c.depth.mediaId, 0, c) : null; const mtx = mt?.w ? this.upload(key + ':m', mt) : this.black, dtx = dp?.w ? this.upload(key + ':d', dp) : this.black; const crop = [cr.l, cr.t, 1 - cr.r, 1 - cr.b];
     let L = this.get(lw, lh); const ph = lt / Math.max(c.dur, 0.1) * Math.PI * 2;
-    this.pass('PREP', () => PREP, L, { uTex: tex, uMatte: mtx, uDepth: dtx }, { uCrop: crop, uFlipHV: [c.flipH ? 1 : 0, c.flipV ? 1 : 0], uStraight: straight ? 1 : 0, uLens: val(c, 'lens', lt), uAspect: lw / lh, uKey: [...hex(c.chroma.color), c.chroma.on ? 1 : 0], uSim: val(c, 'chroma.sim', lt), uSmooth: val(c, 'chroma.smooth', lt), uSpill: val(c, 'chroma.spill', lt), uMatteOn: c.matte?.on && mt?.w ? 1 : 0, uMatteInv: c.matte?.invert ? 1 : 0, uDepthAmt: dp?.w ? c.depth!.amount : 0, uCam: [Math.sin(ph), Math.cos(ph) * 0.5] });
+    this.pass('PREP', () => PREP, L, { uTex: tex, uMatte: mtx, uDepth: dtx }, { uCrop: crop, uFlipHV: [c.flipH ? 1 : 0, c.flipV ? 1 : 0], uStraight: straight ? 1 : 0, uFix: fix, uLens: val(c, 'lens', lt), uAspect: lw / lh, uKey: [...hex(c.chroma.color), c.chroma.on ? 1 : 0], uSim: val(c, 'chroma.sim', lt), uSmooth: val(c, 'chroma.smooth', lt), uSpill: val(c, 'chroma.spill', lt), uMatteOn: c.matte?.on && mt?.w ? 1 : 0, uMatteInv: c.matte?.invert ? 1 : 0, uDepthAmt: dp?.w ? c.depth!.amount : 0, uCam: [Math.sin(ph), Math.cos(ph) * 0.5] });
     if (owned) this.free(tex);
     this.T = seqT; L = this.grade(L, c, lt, true); L = this.effects(L, c, lt, pre, null, mt?.w ? mtx : null, crop, st, cr); L = this.masks(L, c, lt, null);
     // 2. transform + blend, with optional motion blur from the animated transform
@@ -225,6 +226,11 @@ export class Compositor {
     return L;
   }
   present(t: Tex, bg = '#000000') { const cv = this.canvas; if (cv.width !== t.w || cv.height !== t.h) { cv.width = t.w; cv.height = t.h; } this.pass('OUT', () => OUT, null, { uTex: t }, { uUnmul: 0, uBg: [...hex(bg), 1] }, [t.w, t.h]); }
+  /** Moving preview on a slow computer: enlarged clips are not computed at a higher resolution. Never set for exports or a picture at rest. */
+  fast = false; private sync: WebGLSync | null = null;
+  /** Marks the end of the commands sent so far; done() tells when the graphics card has really finished them. */
+  mark() { const gl = this.gl; if (this.sync) gl.deleteSync(this.sync); this.sync = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0); gl.flush(); }
+  done(): boolean { const gl = this.gl; if (!this.sync) return true; if (!gl.isContextLost() && gl.getSyncParameter(this.sync, gl.SYNC_STATUS) !== gl.SIGNALED) return false; gl.deleteSync(this.sync); this.sync = null; return true; }
   private rd: { t: WebGLTexture; fb: WebGLFramebuffer; w: number; h: number } | null = null;
   /** Read back RGBA8, top row first. alpha=true keeps transparency (straight alpha). */
   read(t: Tex, buf: Uint8Array, alpha: boolean, bg = '#000000') { const gl = this.gl; if (!this.rd || this.rd.w !== t.w || this.rd.h !== t.h) { if (this.rd) { gl.deleteTexture(this.rd.t); gl.deleteFramebuffer(this.rd.fb); } const x = gl.createTexture()!; gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, x); gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA8, t.w, t.h); const fb = gl.createFramebuffer()!; gl.bindFramebuffer(gl.FRAMEBUFFER, fb); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, x, 0); this.rd = { t: x, fb, w: t.w, h: t.h }; } this.pass('OUT', () => OUT, this.rd, { uTex: t }, { uUnmul: alpha ? 1 : 0, uBg: [...hex(bg), 1] }); gl.pixelStorei(gl.PACK_ALIGNMENT, 1); gl.readPixels(0, 0, t.w, t.h, gl.RGBA, gl.UNSIGNED_BYTE, buf); }

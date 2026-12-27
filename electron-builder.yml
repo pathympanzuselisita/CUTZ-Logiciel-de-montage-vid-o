@@ -23,6 +23,8 @@ extraFiles:
 fileAssociations:
   - { ext: cutz, name: Cutz project, description: Projet Cutz, role: Editor, mimeType: application/x-cutz }
   - { ext: cutzpack, name: Cutz archive, description: Archive Cutz, role: Editor, mimeType: application/x-cutzpack }
+# read by the updater; publishing itself is done by .github/workflows/build.yml
+publish: { provider: github, owner: pathympanzuselisita, repo: CUTZ-Logiciel-de-montage-vid-o }
 npmRebuild: false
 afterPack: scripts/after-pack.cjs
 # ${platform} would be the machine doing the build, not the target: name the platform

@@ -2,7 +2,7 @@
 
 **Vérifié** : exécuté par un test automatique qui contrôle le résultat. **Codé** : relié à l'interface et ouvert par les tests, mais son résultat n'a pas été mesuré. **Partiel** : ce qui manque est indiqué. **Absent** : non réalisé, et non proposé dans l'interface.
 
-Les tests ont tourné sur Linux, sans carte graphique. Sous Windows, seuls l'installation, la désinstallation, le FFmpeg fourni et le démarrage du processus principal ont été contrôlés (avec Wine).
+Les tests ont tourné sur Linux, sans carte graphique. L'installateur et les suites (sauf enregistrement et IA) tournent aussi sur un vrai Windows chez GitHub, sans carte graphique non plus.
 
 | Fonction | Statut | Dépendances | Tests | Limites et problèmes connus |
 |---|---|---|---|---|
@@ -52,7 +52,7 @@ Les tests ont tourné sur Linux, sans carte graphique. Sous Windows, seuls l'ins
 | Photo animée | Codé | Depth Anything | — | mouvement de caméra, pas une vidéo générée |
 | Texte ou image → vidéo, synchronisation labiale, clonage de voix | Absent | — | — | voir ROADMAP |
 | Modèles : installer, mettre à jour, supprimer | Codé | réseau | liste | les adresses de Hugging Face peuvent changer |
-| Bibliothèque : emoji, formes, musiques, bruitages, titres, fonds | Vérifié en partie | jsDelivr pour les emoji | unitaires (sons) | six musiques générées |
+| Bibliothèque : emoji, formes, musiques, bruitages, titres, fonds | Vérifié en partie | jsDelivr pour les emoji | unitaires et e2e (sons) | 29 musiques, 77 bruitages, tous CC0 |
 | Vidéos libres de droits | Absent | — | — | |
 | Export MP4, MOV, MKV, WebM, GIF, MP3, WAV, FLAC, M4A, OGG, PNG, JPG | Vérifié | FFmpeg 8.1 | e2e formats, relus par ffprobe | |
 | Export avec transparence, annulation | Vérifié | FFmpeg | e2e formats | |
@@ -60,6 +60,8 @@ Les tests ont tourné sur Linux, sans carte graphique. Sous Windows, seuls l'ins
 | Accélération matérielle (NVIDIA, Intel, AMD) | Codé | pilotes | — | jamais essayée : aucune carte disponible |
 | 4K et 8K | Codé | carte graphique | — | limité par la taille de texture de la carte |
 | Thème clair, français / anglais, mode débutant, raccourcis | Vérifié en partie | — | e2e panels | |
-| Mise à jour automatique | Absent | — | — | demande un dépôt public |
-| Installateur Windows | Vérifié sous Wine | NSIS | installation, désinstallation | non signé ; **interface jamais vue sous Windows** |
+| Mise à jour automatique | Codé | electron-updater | e2e update | demande une version publiée sur GitHub ; Windows et AppImage |
+| Aperçu adapté aux petits ordinateurs | Vérifié sans carte graphique | — | mesures `tests/e2e/perf.mjs` | image moins fine en mouvement |
+| Modèles de texte, styles de couleur, animations favorites | Vérifié | — | e2e panels | — |
+| Installateur Windows | Vérifié | NSIS | installation sur Windows (GitHub), désinstallation (Wine) | non signé |
 | macOS | Absent | — | — | configuration écrite, jamais construite |

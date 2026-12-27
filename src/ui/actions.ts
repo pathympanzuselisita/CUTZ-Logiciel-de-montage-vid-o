@@ -118,3 +118,6 @@ export function comboOf(e: KeyboardEvent): string { let k = e.key; if (k === ' '
 export const cmd = (id: string) => CMDS.find(c => c.id === id)!;
 export function onKey(e: KeyboardEvent) { const s = get(); const el = e.target as HTMLElement; if (s.screen !== 'editor' || s.dialogs.length || el.closest('input,textarea,select,[contenteditable=true]')) return; if (e.key === 'Tab') return; if (e.key === ' ' && el.closest('button')) el.blur(); const k = comboOf(e); if (!k) return; const c = CMDS.find(c => (s.settings.shortcuts?.[c.id] ?? c.key) === k); if (c) { e.preventDefault(); c.run(); } }
 export type { Settings }; void seqDur; void srcDur; void srcTime; void useS;
+
+/** Saves, then closes Cutz, installs the downloaded version and starts it again. */
+export const installUpdate = () => run(async () => { if (get().screen === 'editor') await save(); await call('update:install'); });

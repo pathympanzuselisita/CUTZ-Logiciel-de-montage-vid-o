@@ -1,6 +1,6 @@
 name: build
 on: { push: { branches: [main] }, pull_request: {}, workflow_dispatch: {} }
-permissions: { contents: read }
+permissions: { contents: read, actions: read }
 jobs:
   windows:
     runs-on: windows-latest
@@ -11,14 +11,21 @@ jobs:
       - run: npm ci
       - run: npm run typecheck && npm test
       - run: npm run dist:win
+      - name: Previous version, to test the change from one to the other
+        shell: bash
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: gh run download 52050274597 -n Cutz-windows -D previous || echo "::notice::the 0.1.0 installer is no longer available, clean installation only"
       - name: Install with the real installer
         shell: pwsh
         run: |
-          $f = Get-Item release/Cutz-*-win-x64.exe
-          Get-FileHash $f | Format-List
-          $p = Start-Process $f -ArgumentList '/S' -PassThru
-          if (-not $p.WaitForExit(300000)) { $p.Kill(); throw 'installer still running after 5 minutes' }
-          "exit code $($p.ExitCode)"
+          foreach ($f in @(Get-Item previous/Cutz-*-win-x64.exe -ErrorAction SilentlyContinue) + @(Get-Item release/Cutz-*-win-x64.exe)) {
+            Get-FileHash $f | Format-List
+            $p = Start-Process $f -ArgumentList '/S' -PassThru
+            if (-not $p.WaitForExit(300000)) { $p.Kill(); throw 'installer still running after 5 minutes' }
+            "$($f.Name): exit code $($p.ExitCode)"
+          }
+          $n = @(Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\*' | Where-Object DisplayName -like 'Cutz*')
+          if ($n.Count -ne 1) { throw "$($n.Count) copies of Cutz are registered" }
           $exe = "$env:LOCALAPPDATA\Programs\Cutz\Cutz.exe"
           if ($p.ExitCode -ne 0 -or -not (Test-Path $exe)) { throw 'installation failed' }
           if (-not (Test-Path "$([Environment]::GetFolderPath('Desktop'))\Cutz.lnk")) { throw 'no desktop shortcut' }
@@ -29,10 +36,18 @@ jobs:
         shell: bash
         run: |
           export PATH="$PWD/vendor/win32:$PATH"
-          node tests/e2e/run.mjs project timeline formats panels tools process export
+          node tests/e2e/run.mjs project timeline formats panels tools process export colour
+      - name: Automatic update, for real
+        if: always() && env.CUTZ_EXE != ''
+        shell: bash
+        run: |
+          npx electron-builder --win --x64 --publish never -c.extraMetadata.version=0.1.99 -c.directories.output=release-next
+          node tests/e2e/update.mjs release-next 0.1.99
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: Cutz-windows, path: "release/*.exe" }
+      - uses: actions/upload-artifact@v4
+        with: { name: update-windows, path: "release/latest.yml\nrelease/*.blockmap" }
       - uses: actions/upload-artifact@v4
         if: failure()
         with: { name: screenshots, path: test-output }
@@ -45,4 +60,19 @@ jobs:
       - run: npm ci
       - run: npm run dist:linux
       - uses: actions/upload-artifact@v4
-        with: { name: Cutz-linux, path: "release/*.AppImage" }
+        with: { name: Cutz-linux, path: "release/*.AppImage\nrelease/latest-linux.yml" }
+  # Installed copies of Cutz update themselves from the releases. Publishing is a decision: Actions > build > Run workflow.
+  publish:
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+    needs: [windows, linux]
+    runs-on: ubuntu-latest
+    permissions: { contents: write, actions: read }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { path: out, pattern: "*-*", merge-multiple: true }
+      - env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          v=$(node -p "require('./package.json').version")
+          node -e "const s=require('fs').readFileSync('CHANGELOG.md','utf8');const i=s.indexOf('## '+process.argv[1]);const j=s.indexOf('\n## ',i+4);process.stdout.write(s.slice(i,j<0?undefined:j))" "$v" > notes.md
+          gh release create "v$v" $(find out -type f) --target "$GITHUB_SHA" --title "Cutz $v" --notes-file notes.md

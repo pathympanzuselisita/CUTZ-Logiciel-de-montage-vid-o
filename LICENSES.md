@@ -8,12 +8,14 @@ Cutz est distribué sous **GPL-3.0-or-later** (texte complet : `LICENSE`). Le co
 |---|---|
 | FFmpeg 8.1, construit par BtbN (dont x264, x265, vid.stab, rubberband) | GPL-3.0 — sources : ffmpeg.org et github.com/BtbN/FFmpeg-Builds |
 | espeak-ng | GPL-3.0-or-later |
-| Electron, React, Zustand, Immer | MIT |
+| Electron, electron-updater, React, Zustand, Immer | MIT |
 | ONNX Runtime | MIT |
 | Transformers.js, MediaPipe Tasks | Apache-2.0 |
 | Polices Inter, Montserrat, Oswald, Playfair Display, Caveat, Bebas Neue, Anton, Pacifico, Lobster, Bangers, Archivo Black, Poppins | SIL OFL 1.1 |
 | Polices Roboto Mono, Permanent Marker | Apache-2.0 |
-| Musiques et bruitages | générés par le code de Cutz, libres d'usage |
+| Musiques (FreePD) et bruitages (Freesound) | CC0 1.0, domaine public ; auteur et origine de chaque son dans `assets/sounds/sounds.json` et dans l'application |
+
+Les musiques viennent de l'archive de freepd.com (site fermé en décembre 2025), où tout était publié en CC0, avec accord explicite pour l'inclusion dans un logiciel. Les morceaux de compositeurs qui diffusent aussi leur musique sous une licence plus stricte ont été écartés. Les bruitages sont ceux que leurs auteurs ont publiés en CC0 sur freesound.org, d'après la licence enregistrée dans le jeu de données `benjamin-paine/freesound-laion-640k`. Niveau sonore, silences et durée ont été ajustés.
 
 Textes complets : `THIRD-PARTY.txt` (paquets npm), `assets/fonts/licenses`, `resources/ffmpeg/LICENSE.txt`, `LICENSES.chromium.html`.
 
